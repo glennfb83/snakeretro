@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retro Snake</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    overflow: hidden;
+    background: black;
+    font-family: "Courier New", monospace;
+}
+
+canvas {
+    display: block;
+}
+
+#ui {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    color: #00ff66;
+    font-size: 24px;
+    text-shadow: 0 0 10px #00ff66;
+}
+
+#overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,.85);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: #00ff66;
+    text-align: center;
+}
+
+#overlay h1 {
+    font-size: 70px;
+    margin-bottom: 20px;
+    text-shadow: 0 0 20px #00ff66;
+}
+
+#overlay p {
+    font-size: 22px;
+    margin-bottom: 10px;
+}
+
+button {
+    margin-top: 20px;
+    padding: 15px 35px;
+    border: 2px solid #00ff66;
+    background: transparent;
+    color: #00ff66;
+    font-size: 22px;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+button:hover {
+    background: #00ff66;
+    color: black;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+    Score: <span id="score">0</span><br>
+    High Score: <span id="highscore">0</span>
+</div>
+
+<div id="overlay">
+    <h1>SNAKE</h1>
+    <p>Arrow Keys or WASD</p>
+    <p>Eat food and survive</p>
+    <button onclick="startGame()">PLAY</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+window.addEventListener("resize", () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+
+const GRID = 25;
+
+let snake;
+let food;
+let dx;
+let dy;
+let score;
+let gameLoop;
+
+const scoreEl = document.getElementById("score");
+const highEl = document.getElementById("highscore");
+const overlay = document.getElementById("overlay");
+
+let highScore = localStorage.getItem("snakeHigh") || 0;
+highEl.textContent = highScore;
+
+function startGame() {
+    overlay.style.display = "none";
+
+    snake = [
+        {x: 10, y: 10},
+        {x: 9, y: 10},
+        {x: 8, y: 10}
+    ];
+
+    dx = 1;
+    dy = 0;
+
+    score = 0;
+    scoreEl.textContent = score;
+
+    spawnFood();
+
+    clearInterval(gameLoop);
+    gameLoop = setInterval(update, 100);
+}
+
+function spawnFood() {
+    food = {
+        x: Math.floor(Math.random() * (canvas.width / GRID)),
+        y: Math.floor(Math.random() * (canvas.height / GRID))
+    };
+}
+
+document.addEventListener("keydown", e => {
+    const key = e.key.toLowerCase();
+
+    if ((key === "arrowup" || key === "w") && dy === 0) {
+        dx = 0;
+        dy = -1;
+    }
+
+    if ((key === "arrowdown" || key === "s") && dy === 0) {
+        dx = 0;
+        dy = 1;
+    }
+
+    if ((key === "arrowleft" || key === "a") && dx === 0) {
+        dx = -1;
+        dy = 0;
+    }
+
+    if ((key === "arrowright" || key === "d") && dx === 0) {
+        dx = 1;
+        dy = 0;
+    }
+});
+
+function update() {
+
+    const head = {
+        x: snake[0].x + dx,
+        y: snake[0].y + dy
+    };
+
+    const cols = Math.floor(canvas.width / GRID);
+    const rows = Math.floor(canvas.height / GRID);
+
+    if (
+        head.x < 0 ||
+        head.y < 0 ||
+        head.x >= cols ||
+        head.y >= rows
+    ) {
+        gameOver();
+        return;
+    }
+
+    for (let segment of snake) {
+        if (head.x === segment.x && head.y === segment.y) {
+            gameOver();
+            return;
+        }
+    }
+
+    snake.unshift(head);
+
+    if (head.x === food.x && head.y === food.y) {
+        score++;
+        scoreEl.textContent = score;
+
+        if (score > highScore) {
+            highScore = score;
+            localStorage.setItem("snakeHigh", highScore);
+            highEl.textContent = highScore;
+        }
+
+        spawnFood();
+    } else {
+        snake.pop();
+    }
+
+    draw();
+}
+
+function draw() {
+
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.strokeStyle = "#111";
+
+    for(let x=0;x<canvas.width;x+=GRID){
+        ctx.beginPath();
+        ctx.moveTo(x,0);
+        ctx.lineTo(x,canvas.height);
+        ctx.stroke();
+    }
+
+    for(let y=0;y<canvas.height;y+=GRID){
+        ctx.beginPath();
+        ctx.moveTo(0,y);
+        ctx.lineTo(canvas.width,y);
+        ctx.stroke();
+    }
+
+    snake.forEach((segment, i) => {
+        ctx.fillStyle = i === 0 ? "#00ff66" : "#00aa44";
+        ctx.shadowColor = "#00ff66";
+        ctx.shadowBlur = 15;
+
+        ctx.fillRect(
+            segment.x * GRID,
+            segment.y * GRID,
+            GRID - 2,
+            GRID - 2
+        );
+    });
+
+    ctx.shadowBlur = 25;
+    ctx.fillStyle = "#ff0066";
+
+    ctx.fillRect(
+        food.x * GRID,
+        food.y * GRID,
+        GRID - 2,
+        GRID - 2
+    );
+
+    ctx.shadowBlur = 0;
+}
+
+function gameOver() {
+    clearInterval(gameLoop);
+
+    overlay.innerHTML = `
+        <h1>GAME OVER</h1>
+        <p>Score: ${score}</p>
+        <p>High Score: ${highScore}</p>
+        <button onclick="startGame()">PLAY AGAIN</button>
+    `;
+
+    overlay.style.display = "flex";
+}
+</script>
+
+</body>
+</html>
